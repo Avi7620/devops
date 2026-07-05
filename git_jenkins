@@ -244,3 +244,10 @@ sudo sed -i 's|/home/uadmin/.minikube/ca.crt|/var/lib/jenkins/.minikube/ca.crt|g
 sudo chown -R jenkins:jenkins /var/lib/jenkins/.kube
 
 sudo systemctl restart jenkins
+
+
+----------------------------------------
+check link
+kubectl get pods
+minikube service web-app-service
+http://localhost:30080
