@@ -1,0 +1,96 @@
+Docker Commands
+Docker Version & Info
+docker --version
+docker version
+docker info
+Images
+docker images
+docker pull <image>
+docker build -t myapp .
+docker rmi <image>
+docker image prune
+Containers
+docker run <image>
+docker run -d <image>
+docker run -it <image> bash
+docker run -p 5000:5000 <image>
+docker ps
+docker ps -a
+docker stop <container_id>
+docker start <container_id>
+docker restart <container_id>
+docker rm <container_id>
+docker logs <container_id>
+docker exec -it <container_id> bash
+docker inspect <container_id>
+docker stats
+docker top <container_id>
+Volumes
+docker volume create myvolume
+docker volume ls
+docker volume inspect myvolume
+docker volume rm myvolume
+Networks
+docker network ls
+docker network create mynetwork
+docker network inspect mynetwork
+docker network rm mynetwork
+Docker Compose
+docker compose up
+docker compose up -d
+docker compose down
+docker compose ps
+docker compose logs
+docker compose restart
+docker compose build
+Cleanup
+docker system df
+docker system prune
+docker container prune
+docker image prune
+docker volume prune
+docker network prune
+Kubernetes (kubectl) Commands
+Cluster
+kubectl version
+kubectl cluster-info
+kubectl get nodes
+kubectl get componentstatuses
+Pods
+kubectl get pods
+kubectl get pods -A
+kubectl describe pod <pod-name>
+kubectl logs <pod-name>
+kubectl logs -f <pod-name>
+kubectl exec -it <pod-name> -- bash
+kubectl delete pod <pod-name>
+Deployments
+kubectl get deployments
+kubectl create deployment myapp --image=nginx
+kubectl apply -f deployment.yaml
+kubectl edit deployment myapp
+kubectl rollout status deployment myapp
+kubectl rollout history deployment myapp
+kubectl rollout undo deployment myapp
+kubectl delete deployment myapp
+Services
+kubectl get svc
+kubectl expose deployment myapp --type=NodePort --port=80
+kubectl describe svc myapp
+kubectl delete svc myapp
+Namespaces
+kubectl get namespaces
+kubectl create namespace dev
+kubectl delete namespace dev
+kubectl config set-context --current --namespace=dev
+ConfigMaps & Secrets
+kubectl get configmaps
+kubectl create configmap myconfig --from-file=config.txt
+kubectl get secrets
+kubectl create secret generic mysecret --from-literal=password=1234
+Scaling
+kubectl scale deployment myapp --replicas=3
+YAML Files
+kubectl apply -f file.yaml
+kubectl delete -f file.yaml
+kubectl create -f file.yaml
