@@ -1,0 +1,55 @@
+Commands in Order
+# Go to project folder
+cd flask-project
+
+# Build image
+docker build -t myflaskapp .
+
+# Verify image
+docker images
+
+# Run container
+docker run -d -p 5000:5000 --name flask-container myflaskapp
+
+# Check running containers
+docker ps
+
+# View logs
+docker logs flask-container
+
+# Login to Docker Hub
+docker login
+
+# Tag image
+docker tag myflaskapp <dockerhub-username>/myflaskapp:v1
+
+# Push image
+docker push <dockerhub-username>/myflaskapp:v1
+
+# Pull image on another machine
+docker pull <dockerhub-username>/myflaskapp:v1
+
+# Run pulled image
+docker run -d -p 5000:5000 <dockerhub-username>/myflaskapp:v1
+Project Structure
+flask-project/
+│
+├── app.py
+├── requirements.txt
+├── Dockerfile
+├── templates/
+└── static/
+Simple Dockerfile
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+EXPOSE 5000
+
+CMD ["python", "app.py"]
