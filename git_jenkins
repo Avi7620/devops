@@ -1,0 +1,246 @@
+Phase 1: Local Setup & GitHub Push
+1. Initialize Git and Create Files
+
+Run the following commands in your terminal to set up your project directory and files:
+Bash
+
+# Create and enter the project directory
+mkdir my-web-app && cd my-web-app
+
+# Initialize local git repository
+git init
+
+# Create a basic index.html
+echo "<h1>Welcome to my automated web server!</h1>" > index.html
+
+2. Create the Dockerfile
+
+Create a file named Dockerfile in the same directory using httpd (Apache) as the base image:
+Dockerfile
+
+FROM httpd:latest
+COPY ./index.html /usr/local/apache2/htdocs/
+
+3. Commit the Code
+Bash
+
+git add index.html Dockerfile
+git commit -m "Initial commit: Add index.html and Dockerfile"
+
+4. Push to GitHub
+
+    Go to GitHub and create a new public or private repository named my-web-app (do not initialize it with a README).
+
+    Link your local repository to GitHub and push:
+
+Bash
+
+# Replace with your actual GitHub username and repo name
+git remote add origin https://github.com/YOUR_USERNAME/my-web-app.git
+git branch -M main
+git push -u origin main
+
+if fail 
+
+git -c http.sslVerify=false push origin main
+
+Phase 2: Local Verification & Kubernetes Manifests
+
+Before automating everything in Jenkins, create your Kubernetes deployment and service configurations so the pipeline has something to update.
+1. Clone the Repo (Verification step)
+
+If you move to a different directory or system:
+Bash
+
+git clone https://github.com/YOUR_USERNAME/my-web-app.git
+cd my-web-app
+
+2. Create Kubernetes Manifests
+
+Create a file named deployment.yaml in your repository:
+YAML
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web-app-deployment
+  labels:
+    app: web-app
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web-app
+  template:
+    metadata:
+      labels:
+        app: web-app
+    spec:
+      containers:
+      - name: httpd-container
+        # Replace with your Docker Hub username
+        image: YOUR_DOCKERHUB_USERNAME/my-web-app:latest
+        ports:
+        - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web-app-service
+spec:
+  type: NodePort
+  selector:
+    app: web-app
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080
+
+Apply it to your local Minikube cluster initially so the deployment exists:
+Bash
+
+kubectl apply -f deployment.yaml
+
+Phase 3: The Jenkins Pipeline
+
+start jenkins 
+sudo systemctl start jenkins
+
+
+Create a file named Jenkinsfile in your root directory. This pipeline utilizes environment variables and basic CLI tools.
+
+    Prerequisite Note: Ensure your Jenkins server has the Docker pipeline plugin installed, and that the docker and kubectl CLIs are installed and configured on the Jenkins agent executing the job. You must also save your Docker Hub credentials in Jenkins (e.g., as a Username with Password credential type with the ID docker-hub-credentials).
+
+Create the Jenkinsfile
+Groovy
+
+pipeline {
+    agent any
+
+    environment {
+        DOCKER_HUB_USER = 'YOUR_DOCKERHUB_USERNAME'
+        IMAGE_NAME      = 'my-web-app'
+        IMAGE_TAG       = "${BUILD_NUMBER}" // Tracks builds cleanly instead of just using 'latest'
+        GITHUB_REPO     = 'https://github.com/YOUR_USERNAME/my-web-app.git'
+    }
+
+    stages {
+        stage('Fetch Code') {
+            steps {
+                // Fetches code from your GitHub repository
+                git branch: 'main', url: "${GITHUB_REPO}"
+            }
+        }
+
+        stage('Build Docker Image') {
+            steps {
+                script {
+                    echo "Building Docker Image..."
+                    sh "docker build -t ${DOCKER_HUB_USER}/${IMAGE_NAME}:${IMAGE_TAG} ."
+                    sh "docker tag ${DOCKER_HUB_USER}/${IMAGE_NAME}:${IMAGE_TAG} ${DOCKER_HUB_USER}/${IMAGE_NAME}:latest"
+                }
+            }
+        }
+
+        stage('Push Image to Docker Hub') {
+            steps {
+                // 'docker-hub-credentials' must match the ID of credentials stored in Jenkins
+                withCredentials([usernamePassword(credentialsId: 'docker-hub-credentials', usernameVariable: 'DOCKER_USER', passwordVariable: 'DOCKER_PASS')]) {
+                    sh "echo ${DOCKER_PASS} | docker login -u ${DOCKER_USER} --password-stdin"
+                    sh "docker push ${DOCKER_HUB_USER}/${IMAGE_NAME}:${IMAGE_TAG}"
+                    sh "docker push ${DOCKER_HUB_USER}/${IMAGE_NAME}:latest"
+                }
+            }
+        }
+
+        stage('Deploy/Update Minikube') {
+            steps {
+                script {
+                    echo "Updating Minikube Deployment..."
+                    // Applies manifest changes and forces Kubernetes to pull the newly built tagged image
+                    sh "kubectl apply -f deployment.yaml"
+                    sh "kubectl set image deployment/web-app-deployment httpd-container=${DOCKER_HUB_USER}/${IMAGE_NAME}:${IMAGE_TAG}"
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            echo "Cleaning up local build images..."
+            sh "docker rmi ${DOCKER_HUB_USER}/${IMAGE_NAME}:${IMAGE_TAG} || true"
+            sh "docker logout"
+        }
+    }
+}
+
+Final Push
+
+Commit and push your Kubernetes manifests and Jenkinsfile to GitHub:
+Bash
+
+git add deployment.yaml Jenkinsfile
+git commit -m "Add deployment manifest and Jenkinsfile pipeline"
+git push origin main
+
+Now, create a Pipeline job in Jenkins, point its Definition to Pipeline script from SCM, choose Git, paste your GitHub URL, and specify Jenkinsfile as the script path. Run the build to trigger the entire pipeline.
+
+
+How to Create Your Pipeline Job in Jenkins
+1. Create a New Item
+
+    Go to your Jenkins home page (http://localhost:8080).
+
+    Click on New Item in the top-left sidebar.
+
+    Enter a name for your project (e.g., my-web-app-pipeline).
+
+    Select Pipeline from the options and click OK.
+
+2. Configure the Job to Use GitHub (SCM)
+
+You will be taken to the configuration page. Scroll down to the very bottom until you see the Pipeline section.
+
+    For Definition, click the dropdown and select Pipeline script from SCM.
+
+    For SCM, select Git.
+
+    In Repository URL, paste your GitHub repository link (e.g., https://github.com/YOUR_USERNAME/my-web-app.git).
+
+        Note: If your repository is public, you can leave credentials as "none". If it is private, you will need to add your GitHub credentials here.
+
+    In Branch Specifier, change it from */master to */main (since modern GitHub repositories use main by default).
+
+    Ensure Script Path says Jenkinsfile (this tells Jenkins to look for the file you pushed).
+
+    Click Save.
+
+3. Run the Pipeline
+
+Now you will be taken to your new job's dashboard, and you will see it listed on your main Jenkins home page.
+
+Click Build Now on the left menu to start the pipeline!
+
+
+if fails whiel building 
+
+
+sudo mkdir -p /var/lib/jenkins/.minikube
+
+
+sudo cp /home/uadmin/.minikube/ca.crt /var/lib/jenkins/.minikube/
+sudo cp /home/uadmin/.minikube/profiles/minikube/client.crt /var/lib/jenkins/.minikube/
+sudo cp /home/uadmin/.minikube/profiles/minikube/client.key /var/lib/jenkins/.minikube/
+
+
+sudo chown -R jenkins:jenkins /var/lib/jenkins/.minikube
+
+
+sudo sed -i 's|/home/uadmin/.minikube/profiles/minikube/client.crt|/var/lib/jenkins/.minikube/client.crt|g' /var/lib/jenkins/.kube/config
+sudo sed -i 's|/home/uadmin/.minikube/profiles/minikube/client.key|/var/lib/jenkins/.minikube/client.key|g' /var/lib/jenkins/.kube/config
+sudo sed -i 's|/home/uadmin/.minikube/ca.crt|/var/lib/jenkins/.minikube/ca.crt|g' /var/lib/jenkins/.kube/config
+
+
+sudo chown -R jenkins:jenkins /var/lib/jenkins/.kube
+
+sudo systemctl restart jenkins
